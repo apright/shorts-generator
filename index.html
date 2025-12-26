@@ -144,7 +144,7 @@
       <div class="header">
         <div>
           <div class="title">Shorts Interstitial Generator</div>
-          <div class="sub">Client-side animated 9:16 clips with optional background music (upload or URL).</div>
+          <div class="sub">Client-side animated 9:16 clips + music (upload, URL, or built-in beat).</div>
         </div>
         <div class="badge">1080×1920</div>
       </div>
@@ -170,9 +170,8 @@
         </div>
 
         <div id="narrationBox">
-          <label>Narration text (auto-fits, no trimming)</label>
+          <label>Narration text (auto-fits)</label>
           <textarea id="narrationText" placeholder="Paste long narration here. It will auto-fit into the frame."></textarea>
-          <div class="hint">Long text shrinks to fit (no cutting).</div>
         </div>
 
         <div id="timecardBox" class="hidden">
@@ -195,7 +194,6 @@
             <div>
               <label>Or custom time text</label>
               <input id="timeCustom" placeholder="E.g. 3 HOURS LATER…" />
-              <div class="hint">Preset overrides custom if selected.</div>
             </div>
           </div>
         </div>
@@ -216,6 +214,7 @@
               <option value="webm" selected>WebM (recommended)</option>
               <option value="mp4">MP4 (may fail on some phones)</option>
             </select>
+            <div class="hint">MP4 often fails on mobile. WebM is reliable and YouTube accepts it.</div>
           </div>
         </div>
 
@@ -228,16 +227,38 @@
               <label>Music source</label>
               <select id="musicSource">
                 <option value="none" selected>None</option>
+                <option value="builtin">Built-in Beat (generated)</option>
                 <option value="upload">Upload audio file</option>
                 <option value="url">Online URL (direct .mp3/.wav/.ogg)</option>
               </select>
-              <div class="hint">URL must be a direct audio file link and allow CORS, or it won’t load.</div>
+              <div class="hint">Built-in Beat is generated (safe & free). URL needs CORS allowed.</div>
             </div>
             <div>
               <label>Volume</label>
-              <input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.35" />
-              <div class="hint">Good under text: 0.15–0.40</div>
+              <input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.30" />
             </div>
+          </div>
+
+          <div id="builtinBox" class="hidden">
+            <div class="row">
+              <div>
+                <label>Beat style</label>
+                <select id="beatStyle">
+                  <option value="bouncy" selected>Bouncy (meme-y)</option>
+                  <option value="chill">Chill</option>
+                  <option value="dramatic">Dramatic</option>
+                </select>
+              </div>
+              <div>
+                <label>Tempo</label>
+                <select id="beatBpm">
+                  <option value="92">92 BPM</option>
+                  <option value="110" selected>110 BPM</option>
+                  <option value="128">128 BPM</option>
+                </select>
+              </div>
+            </div>
+            <div class="hint">This is a generated loop (no copyrighted audio).</div>
           </div>
 
           <div id="musicUploadBox" class="hidden">
@@ -248,7 +269,6 @@
           <div id="musicUrlBox" class="hidden">
             <label>Audio URL (direct file link)</label>
             <input id="musicUrl" placeholder="https://example.com/music.mp3" />
-            <div class="hint">Tip: use your own hosted audio (GitHub Pages raw isn’t always CORS-friendly).</div>
           </div>
 
           <div class="row">
@@ -270,7 +290,7 @@
         </div>
 
         <div class="btns">
-          <button id="btnGen">Generate & Download</button>
+          <button id="btnGen">Generate</button>
           <button class="secondary" id="btnPreview">Preview</button>
           <button class="danger" id="btnStop">Stop</button>
         </div>
@@ -280,12 +300,21 @@
           <div class="bar"><i id="barFill"></i></div>
         </div>
 
-        <div class="hint">
-          Mobile tip: after generating, a new tab opens with the video — use Share/Download there to save to Gallery/Photos.
+        <!-- Result box -->
+        <div id="resultBox" class="panel hidden" style="padding:12px 12px; border-radius:14px;">
+          <div style="font-weight:800; margin-bottom:8px;">Result</div>
+          <video id="resultVideo" controls playsinline style="width:100%; border-radius:14px; background:#000;"></video>
+          <div class="btns" style="margin-top:10px;">
+            <button class="secondary" id="btnDownloadResult" type="button">Download</button>
+            <button class="secondary" id="btnShareResult" type="button">Share / Save to Gallery</button>
+          </div>
         </div>
+
+        <div class="hint">Best reliability: WebM + Download/Share above.</div>
       </div>
     </section>
 
+    <!-- Preview -->
     <section class="panel preview">
       <div class="previewInner">
         <canvas id="cv" width="1080" height="1920"></canvas>
@@ -295,16 +324,19 @@
   </div>
 
 <script>
-  // ======= UI =======
   const el = (id) => document.getElementById(id);
+
+  // ======= UI state =======
   const mode = el("mode");
   const narrationBox = el("narrationBox");
   const timecardBox = el("timecardBox");
   const statusText = el("statusText");
   const barFill = el("barFill");
+
   const musicSource = el("musicSource");
   const musicUploadBox = el("musicUploadBox");
   const musicUrlBox = el("musicUrlBox");
+  const builtinBox = el("builtinBox");
 
   const setStatus = (txt, pct=null) => {
     statusText.textContent = txt;
@@ -322,11 +354,12 @@
     const v = musicSource.value;
     musicUploadBox.classList.toggle("hidden", v !== "upload");
     musicUrlBox.classList.toggle("hidden", v !== "url");
+    builtinBox.classList.toggle("hidden", v !== "builtin");
   }
   musicSource.addEventListener("change", updateMusicUI);
   updateMusicUI();
 
-  // ======= Canvas drawing =======
+  // ======= Canvas =======
   const canvas = el("cv");
   const ctx = canvas.getContext("2d");
 
@@ -432,7 +465,6 @@
     const totalH = fitted.totalH;
 
     const startY = 960 - totalH/2 + lineH*0.05;
-
     const breathe = 1 + Math.sin(t/500) * (isTimeCard ? 0.01 : 0.006);
 
     ctx.save();
@@ -484,37 +516,74 @@
     raf = requestAnimationFrame(tick);
   }
 
-  function stopAll(updateStatus=true){
-    if (raf) cancelAnimationFrame(raf);
-    raf = null;
-    if (window.__recorder && window.__recorder.state !== "inactive") window.__recorder.stop();
-    window.__recorder = null;
-    window.__chunks = [];
-    stopMusicPlayback();
-    if (updateStatus) setStatus("Stopped.", 0);
+  // ======= Result (no popups) =======
+  let lastBlob = null;
+  let lastFilename = "clip.webm";
+  let lastObjectUrl = null;
+
+  function showResult(blob, filename){
+    lastBlob = blob;
+    lastFilename = filename;
+
+    if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
+    lastObjectUrl = URL.createObjectURL(blob);
+
+    const box = el("resultBox");
+    const vid = el("resultVideo");
+    box.classList.remove("hidden");
+    vid.src = lastObjectUrl;
+    vid.load();
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function getText(){
-    if (mode.value === "timecard"){
-      const preset = el("timePreset").value.trim();
-      const custom = el("timeCustom").value.trim();
-      return (preset || custom || "LATER…");
+  function downloadLast(){
+    if (!lastBlob) return alert("No clip generated yet.");
+    const url = URL.createObjectURL(lastBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = lastFilename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 15000);
+  }
+
+  async function shareLast(){
+    if (!lastBlob) return alert("No clip generated yet.");
+    const file = new File([lastBlob], lastFilename, { type: lastBlob.type || "video/webm" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Shorts Clip", text: "Generated clip" });
+        return;
+      } catch (e) { return; }
     }
-    return (el("narrationText").value.trim() || "HERE’S WHAT’S HAPPENING…");
+
+    alert("Share not supported here. Downloading instead.");
+    downloadLast();
   }
 
-  // ======= Music (upload or URL) =======
+  // ======= Music: upload/url/builtin =======
   let musicUrlObj = null;
   let musicEl = null;
+
   let audioCtx = null;
   let musicGain = null;
   let musicDest = null;
 
+  // built-in scheduler
+  let builtinTimer = null;
+  let builtinPlaying = false;
+  let builtinStopAt = 0;
+
   function stopMusicPlayback(){
     try { if (musicEl) musicEl.pause(); } catch(e){}
+    stopBuiltinBeat();
   }
+
   function cleanupMusicGraph(){
     stopMusicPlayback();
+
     if (musicEl) { try { musicEl.src = ""; musicEl.load(); } catch(e){} }
     musicEl = null;
 
@@ -525,12 +594,151 @@
     audioCtx = null; musicGain = null; musicDest = null;
   }
 
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!musicGain) {
+      musicGain = audioCtx.createGain();
+      musicGain.gain.value = parseFloat(el("musicVol").value);
+    }
+    if (!musicDest) musicDest = audioCtx.createMediaStreamDestination();
+
+    // connect gain to destination + speakers
+    // (avoid double-connecting if called multiple times)
+    try { musicGain.disconnect(); } catch(e){}
+    musicGain.connect(musicDest);
+    musicGain.connect(audioCtx.destination);
+  }
+
+  el("musicVol").addEventListener("input", () => {
+    if (musicGain) musicGain.gain.value = parseFloat(el("musicVol").value);
+  });
+
+  function stopBuiltinBeat(){
+    builtinPlaying = false;
+    if (builtinTimer) clearTimeout(builtinTimer);
+    builtinTimer = null;
+  }
+
+  // Very simple meme-y beat generator
+  function startBuiltinBeat(){
+    ensureAudioCtx();
+    stopBuiltinBeat();
+    builtinPlaying = true;
+
+    const bpm = parseInt(el("beatBpm").value, 10);
+    const style = el("beatStyle").value;
+    const loop = (el("musicLoop").value === "yes");
+
+    const step = 60 / bpm / 4; // 16th note
+    const startAt = audioCtx.currentTime + 0.05;
+    let stepIndex = 0;
+
+    const kickFreq = style === "dramatic" ? 52 : style === "chill" ? 45 : 60;
+    const hatRate = style === "chill" ? 2 : 1; // fewer hats on chill
+    const leadFreqs = style === "dramatic" ? [196, 220, 233, 247] : style === "chill" ? [165, 147, 131, 147] : [262, 294, 330, 294];
+
+    function scheduleKick(t){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(kickFreq, t);
+      o.frequency.exponentialRampToValueAtTime(30, t + 0.10);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.9, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t + 0.20);
+    }
+
+    function scheduleHat(t){
+      const bufferSize = 2 * audioCtx.sampleRate;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) output[i] = (Math.random() * 2 - 1);
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 7000;
+
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+
+      noise.connect(filter); filter.connect(g); g.connect(musicGain);
+      noise.start(t); noise.stop(t + 0.06);
+    }
+
+    function scheduleLead(t, f){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t + 0.14);
+    }
+
+    function tick(){
+      if (!builtinPlaying) return;
+
+      // schedule a small lookahead window
+      const now = audioCtx.currentTime;
+      const windowEnd = now + 0.20;
+
+      while ((startAt + stepIndex * step) < windowEnd) {
+        const t = startAt + stepIndex * step;
+
+        const barStep = stepIndex % 16; // 16 steps = 1 bar (4/4)
+        const beat = stepIndex % 4;
+
+        // Kick on 1 and 3 + extra bounce
+        if (barStep === 0 || barStep === 8 || (style === "bouncy" && barStep === 12)) scheduleKick(t);
+
+        // Hats
+        if (hatRate === 1) { if (barStep % 2 === 0) scheduleHat(t); }
+        else { if (barStep === 4 || barStep === 12) scheduleHat(t); }
+
+        // Lead blip on off-beats
+        if (style !== "chill" && beat === 2) {
+          const f = leadFreqs[(Math.floor(stepIndex / 4)) % leadFreqs.length];
+          scheduleLead(t, f);
+        }
+
+        stepIndex++;
+        // stop condition if not looping (we'll let it run; recording time limits it anyway)
+        if (!loop && stepIndex > 16 * 64) { // ~64 bars safety stop
+          stopBuiltinBeat();
+          break;
+        }
+      }
+
+      builtinTimer = setTimeout(tick, 50);
+    }
+
+    tick();
+  }
+
   async function buildMusicGraphIfAny(){
     const source = musicSource.value;
     if (source === "none") return null;
 
     cleanupMusicGraph();
+    ensureAudioCtx();
+    musicGain.gain.value = parseFloat(el("musicVol").value);
 
+    if (source === "builtin") {
+      // built-in uses musicGain directly
+      startBuiltinBeat();
+      return musicDest.stream;
+    }
+
+    // upload / url via <audio> -> mediaElementSource
     let srcUrl = null;
     if (source === "upload") {
       const file = el("musicFile").files?.[0];
@@ -549,50 +757,40 @@
     musicEl.src = srcUrl;
     musicEl.loop = (el("musicLoop").value === "yes");
     musicEl.preload = "auto";
-    // For online URLs: must allow CORS to be capturable in MediaRecorder
     musicEl.crossOrigin = "anonymous";
 
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const srcNode = audioCtx.createMediaElementSource(musicEl);
-
-    musicGain = audioCtx.createGain();
-    musicGain.gain.value = parseFloat(el("musicVol").value);
-
-    musicDest = audioCtx.createMediaStreamDestination();
-
     srcNode.connect(musicGain);
-    musicGain.connect(musicDest);
 
-    // monitor locally too (so you can hear while recording)
-    musicGain.connect(audioCtx.destination);
-
-    // For URL music, wait a moment to ensure it can load
     await new Promise((resolve) => {
       const done = () => resolve();
       musicEl.addEventListener("canplay", done, { once:true });
-      musicEl.addEventListener("error", done, { once:true }); // if blocked, still resolve
-      // trigger load
+      musicEl.addEventListener("error", done, { once:true });
       musicEl.load();
     });
 
     return musicDest.stream;
   }
 
-  el("musicVol").addEventListener("input", () => {
-    if (musicGain) musicGain.gain.value = parseFloat(el("musicVol").value);
-  });
-
   el("btnPlayMusic").addEventListener("click", async () => {
     try{
       const stream = await buildMusicGraphIfAny();
-      if (!stream) return alert("Select Upload or URL and provide a file/link.");
+      if (!stream) return alert("Select a music source and provide file/link if needed.");
       await audioCtx.resume();
-      musicEl.currentTime = 0;
-      await musicEl.play();
-      setStatus("Music playing (test).", 0);
+
+      if (musicSource.value === "builtin") {
+        setStatus("Built-in beat playing (test).", 0);
+        return;
+      }
+
+      if (musicEl) {
+        musicEl.currentTime = 0;
+        await musicEl.play();
+        setStatus("Music playing (test).", 0);
+      }
     } catch(e){
       console.warn(e);
-      alert("Could not play. If using URL, it may be blocked by CORS. Try uploading the file instead.");
+      alert("Could not play. If using URL, it may be blocked by CORS. Try Built-in or Upload instead.");
     }
   });
 
@@ -600,21 +798,6 @@
     stopMusicPlayback();
     setStatus("Music stopped.", 0);
   });
-
-  // ======= Download helper =======
-  function downloadBlob(blob, filename){
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-
-    setTimeout(() => window.open(url, "_blank"), 400);
-    setTimeout(()=>URL.revokeObjectURL(url), 15000);
-  }
 
   // ======= Optional MP4 via ffmpeg.wasm (best-effort) =======
   async function ensureFFmpeg(){
@@ -648,7 +831,26 @@
     return new Blob([data.buffer], { type: "video/mp4" });
   }
 
-  // ======= Recording & Export (with optional music) =======
+  // ======= Recording & Export =======
+  function stopAll(updateStatus=true){
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    if (window.__recorder && window.__recorder.state !== "inactive") window.__recorder.stop();
+    window.__recorder = null;
+    window.__chunks = [];
+    stopMusicPlayback();
+    if (updateStatus) setStatus("Stopped.", 0);
+  }
+
+  function getText(){
+    if (mode.value === "timecard"){
+      const preset = el("timePreset").value.trim();
+      const custom = el("timeCustom").value.trim();
+      return (preset || custom || "LATER…");
+    }
+    return (el("narrationText").value.trim() || "HERE’S WHAT’S HAPPENING…");
+  }
+
   async function recordAndExport(cfg){
     const seconds = parseInt(el("duration").value, 10);
     const wantMP4 = el("format").value === "mp4";
@@ -665,10 +867,7 @@
       musicStream = null;
     }
 
-    let start = performance.now();
-
     const videoStream = canvas.captureStream(30);
-
     const combined = new MediaStream();
     videoStream.getVideoTracks().forEach(t => combined.addTrack(t));
     if (musicStream) musicStream.getAudioTracks().forEach(t => combined.addTrack(t));
@@ -681,15 +880,19 @@
     window.__recorder = rec;
     window.__chunks = [];
 
+    let start = performance.now();
+
     rec.ondataavailable = (e) => { if (e.data && e.data.size) window.__chunks.push(e.data); };
 
     rec.onstart = async () => {
       setStatus("Recording…", 5);
+
+      // for file/url music, start playback
       if (musicEl) {
         try {
           musicEl.currentTime = 0;
           await musicEl.play();
-        } catch(e) { console.warn(e); }
+        } catch(e) { /* ignore */ }
       }
     };
 
@@ -712,22 +915,21 @@
         setStatus("Finalizing…", 70);
 
         const webmBlob = new Blob(window.__chunks, { type: "video/webm" });
-        const tag = (musicStream ? "_music" : "");
+        const tag = (musicSource.value !== "none" ? "_music" : "");
 
         if (!wantMP4){
-          downloadBlob(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
-          setStatus("Downloaded WebM ✅", 100);
+          showResult(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
+          setStatus("Generated ✅ (use Download/Share below)", 100);
           return;
         }
 
         try {
           const mp4Blob = await webmToMp4(webmBlob);
-          downloadBlob(mp4Blob, `${mode.value}_${seconds}s${tag}.mp4`);
-          setStatus("Downloaded MP4 ✅", 100);
+          showResult(mp4Blob, `${mode.value}_${seconds}s${tag}.mp4`);
+          setStatus("Generated MP4 ✅", 100);
         } catch (err) {
-          console.warn(err);
-          downloadBlob(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
-          setStatus("MP4 failed → Downloaded WebM ✅", 100);
+          showResult(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
+          setStatus("MP4 failed → Generated WebM ✅", 100);
         }
       } finally {
         window.__recorder = null;
@@ -752,6 +954,8 @@
   });
 
   el("btnStop").addEventListener("click", () => stopAll(true));
+  el("btnDownloadResult").addEventListener("click", downloadLast);
+  el("btnShareResult").addEventListener("click", shareLast);
 
   // Default preview
   startPreview({ style:"dark", text:"HERE’S WHAT’S HAPPENING…", isTimeCard:false });
