@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shorts Interstitial Generator</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#0b0b10;
+      --muted:#a8a8c7;
+      --text:#f3f3ff;
+      --accent:#7c5cff;
+      --accent2:#00d2ff;
+      --danger:#ff4d6d;
+      --shadow: 0 20px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background: radial-gradient(1200px 800px at 20% 10%, rgba(124,92,255,.25), transparent 60%),
+                  radial-gradient(900px 700px at 90% 20%, rgba(0,210,255,.20), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      font-family: Rubik, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height:100vh;
+      display:flex; align-items:center; justify-content:center;
+      padding:18px;
+    }
+    .wrap{width:min(980px,100%); display:grid; gap:14px; grid-template-columns: 1.05fr .95fr;}
+    @media (max-width: 900px){ .wrap{grid-template-columns:1fr;} }
+
+    .panel{
+      background: rgba(18,18,33,.85);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .header{
+      padding:16px 16px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+    }
+    .title{font-size:18px; font-weight:800; letter-spacing:.2px}
+    .sub{color:var(--muted); font-size:13px; margin-top:4px}
+    .badge{
+      font-size:12px; color:#0b0b10;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      padding:6px 10px; border-radius:999px; font-weight:700;
+    }
+    .content{padding:14px 16px 16px; display:grid; gap:12px;}
+    .row{display:grid; gap:10px; grid-template-columns: 1fr 1fr;}
+    @media (max-width: 520px){ .row{grid-template-columns:1fr;} }
+
+    label{display:block; font-size:12px; color:var(--muted); margin:0 0 6px;}
+    select, textarea, input{
+      width:100%;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--text);
+      padding: 12px 12px;
+      border-radius: 14px;
+      outline:none;
+      font-size:14px;
+    }
+    textarea{min-height:84px; resize:vertical}
+    .hint{font-size:12px; color:var(--muted)}
+    .btns{display:flex; gap:10px; flex-wrap:wrap}
+    button{
+      border:0; cursor:pointer;
+      padding:12px 14px; border-radius: 14px;
+      font-weight:800; letter-spacing:.2px;
+      color:#0b0b10;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      box-shadow: 0 10px 30px rgba(124,92,255,.18);
+    }
+    button.secondary{
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: none;
+    }
+    button.danger{
+      background: rgba(255,77,109,.14);
+      border: 1px solid rgba(255,77,109,.35);
+      color: #ffd7de;
+    }
+
+    .status{
+      padding:10px 12px;
+      border-radius:14px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      font-size:13px; color: var(--muted);
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .bar{
+      height:8px; width:42%;
+      background: rgba(255,255,255,.10);
+      border-radius:999px;
+      overflow:hidden;
+    }
+    .bar > i{display:block; height:100%; width:0%; background: linear-gradient(90deg,var(--accent),var(--accent2));}
+
+    .preview{
+      padding:0;
+      display:grid;
+      place-items:center;
+      position:relative;
+      min-height: 520px;
+    }
+    .previewInner{
+      width:min(320px, 85vw);
+      aspect-ratio: 9 / 16;
+      border-radius: 26px;
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: 0 20px 70px rgba(0,0,0,.55);
+      background: #000;
+    }
+    canvas{width:100%; height:100%; display:block}
+    .smallNote{
+      position:absolute; bottom:12px; left:12px; right:12px;
+      color: rgba(243,243,255,.75);
+      font-size:12px;
+      text-align:center;
+      pointer-events:none;
+    }
+    .hidden{display:none!important;}
+    .inline{display:flex; gap:10px; align-items:center}
+    .inline > *{flex:1}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <section class="panel">
+      <div class="header">
+        <div>
+          <div class="title">Shorts Interstitial Generator</div>
+          <div class="sub">Client-side animated 9:16 clips with optional background music (upload or URL).</div>
+        </div>
+        <div class="badge">1080×1920</div>
+      </div>
+
+      <div class="content">
+        <div class="row">
+          <div>
+            <label>Clip type</label>
+            <select id="mode">
+              <option value="narration" selected>Narration clip (clean explainer)</option>
+              <option value="timecard">Time card (fun interstitial)</option>
+            </select>
+          </div>
+          <div>
+            <label>Duration</label>
+            <select id="duration">
+              <option value="5">5 seconds</option>
+              <option value="8" selected>8 seconds</option>
+              <option value="12">12 seconds</option>
+              <option value="15">15 seconds</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="narrationBox">
+          <label>Narration text (auto-fits, no trimming)</label>
+          <textarea id="narrationText" placeholder="Paste long narration here. It will auto-fit into the frame."></textarea>
+          <div class="hint">Long text shrinks to fit (no cutting).</div>
+        </div>
+
+        <div id="timecardBox" class="hidden">
+          <div class="row">
+            <div>
+              <label>Time card preset</label>
+              <select id="timePreset">
+                <option value="">— choose a phrase —</option>
+                <option>ONE ETERNITY LATER…</option>
+                <option>A FEW MOMENTS LATER…</option>
+                <option>MANY HOURS LATER…</option>
+                <option>THE NEXT DAY…</option>
+                <option>MEANWHILE…</option>
+                <option>LATER THAT WEEK…</option>
+                <option>SECONDS LATER…</option>
+                <option>SOME TIME LATER…</option>
+                <option>AFTER THE CHAOS…</option>
+              </select>
+            </div>
+            <div>
+              <label>Or custom time text</label>
+              <input id="timeCustom" placeholder="E.g. 3 HOURS LATER…" />
+              <div class="hint">Preset overrides custom if selected.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Style</label>
+            <select id="style">
+              <option value="dark" selected>Dark (clean)</option>
+              <option value="drama">Drama (high contrast)</option>
+              <option value="bright">Bright (light)</option>
+              <option value="retro">Retro (time-card vibe)</option>
+            </select>
+          </div>
+          <div>
+            <label>Export format</label>
+            <select id="format">
+              <option value="webm" selected>WebM (recommended)</option>
+              <option value="mp4">MP4 (may fail on some phones)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Background Music -->
+        <div class="panel" style="padding:12px 12px; border-radius:14px;">
+          <div style="font-weight:800; margin-bottom:8px;">Background music (optional)</div>
+
+          <div class="row">
+            <div>
+              <label>Music source</label>
+              <select id="musicSource">
+                <option value="none" selected>None</option>
+                <option value="upload">Upload audio file</option>
+                <option value="url">Online URL (direct .mp3/.wav/.ogg)</option>
+              </select>
+              <div class="hint">URL must be a direct audio file link and allow CORS, or it won’t load.</div>
+            </div>
+            <div>
+              <label>Volume</label>
+              <input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.35" />
+              <div class="hint">Good under text: 0.15–0.40</div>
+            </div>
+          </div>
+
+          <div id="musicUploadBox" class="hidden">
+            <label>Upload audio (mp3/wav/ogg)</label>
+            <input id="musicFile" type="file" accept="audio/*" />
+          </div>
+
+          <div id="musicUrlBox" class="hidden">
+            <label>Audio URL (direct file link)</label>
+            <input id="musicUrl" placeholder="https://example.com/music.mp3" />
+            <div class="hint">Tip: use your own hosted audio (GitHub Pages raw isn’t always CORS-friendly).</div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Loop music</label>
+              <select id="musicLoop">
+                <option value="yes" selected>Yes (loop)</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+            <div>
+              <label>Test music</label>
+              <div class="inline">
+                <button class="secondary" id="btnPlayMusic" type="button">Play</button>
+                <button class="secondary" id="btnStopMusic" type="button">Stop</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btns">
+          <button id="btnGen">Generate & Download</button>
+          <button class="secondary" id="btnPreview">Preview</button>
+          <button class="danger" id="btnStop">Stop</button>
+        </div>
+
+        <div class="status">
+          <div id="statusText">Ready.</div>
+          <div class="bar"><i id="barFill"></i></div>
+        </div>
+
+        <div class="hint">
+          Mobile tip: after generating, a new tab opens with the video — use Share/Download there to save to Gallery/Photos.
+        </div>
+      </div>
+    </section>
+
+    <section class="panel preview">
+      <div class="previewInner">
+        <canvas id="cv" width="1080" height="1920"></canvas>
+      </div>
+      <div class="smallNote">Preview shown here • Export records the same canvas</div>
+    </section>
+  </div>
+
+<script>
+  // ======= UI =======
+  const el = (id) => document.getElementById(id);
+  const mode = el("mode");
+  const narrationBox = el("narrationBox");
+  const timecardBox = el("timecardBox");
+  const statusText = el("statusText");
+  const barFill = el("barFill");
+  const musicSource = el("musicSource");
+  const musicUploadBox = el("musicUploadBox");
+  const musicUrlBox = el("musicUrlBox");
+
+  const setStatus = (txt, pct=null) => {
+    statusText.textContent = txt;
+    if (pct === null) return;
+    barFill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+  };
+
+  mode.addEventListener("change", () => {
+    const isTime = mode.value === "timecard";
+    narrationBox.classList.toggle("hidden", isTime);
+    timecardBox.classList.toggle("hidden", !isTime);
+  });
+
+  function updateMusicUI(){
+    const v = musicSource.value;
+    musicUploadBox.classList.toggle("hidden", v !== "upload");
+    musicUrlBox.classList.toggle("hidden", v !== "url");
+  }
+  musicSource.addEventListener("change", updateMusicUI);
+  updateMusicUI();
+
+  // ======= Canvas drawing =======
+  const canvas = el("cv");
+  const ctx = canvas.getContext("2d");
+
+  function themeColors(style, isTimeCard){
+    if (style === "bright") return {bg1:"#f6f7ff", bg2:"#e2e7ff", fg:"#121221", accent:"#7c5cff"};
+    if (style === "drama") return {bg1:"#07070c", bg2:"#1b102b", fg:"#ffffff", accent:"#ff4d6d"};
+    if (style === "retro" || isTimeCard) return {bg1:"#0a2a3a", bg2:"#2b0a3a", fg:"#ffffff", accent:"#00d2ff"};
+    return {bg1:"#0b0b10", bg2:"#151532", fg:"#ffffff", accent:"#7c5cff"};
+  }
+
+  function wrapLinesByWidth(text, maxWidthPx, fontPx) {
+    ctx.font = `800 ${fontPx}px Rubik, sans-serif`;
+    const words = text.trim().split(/\s+/);
+    const lines = [];
+    let line = "";
+    for (const w of words) {
+      const test = line ? (line + " " + w) : w;
+      if (ctx.measureText(test).width > maxWidthPx && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function fitTextToBox(text, boxW, boxH, startFontPx) {
+    let fontPx = startFontPx;
+    let lines = [];
+    const lineGapFactor = 0.28;
+
+    while (fontPx >= 44) {
+      lines = wrapLinesByWidth(text, boxW, fontPx);
+      const lineH = fontPx * (1 + lineGapFactor);
+      const totalH = lines.length * lineH;
+      if (totalH <= boxH) break;
+      fontPx -= 4;
+    }
+    const lineH = fontPx * (1 + lineGapFactor);
+    return { fontPx, lines, lineH, totalH: lines.length * lineH };
+  }
+
+  const particles = Array.from({length: 90}, () => ({
+    x: Math.random()*1080,
+    y: Math.random()*1920,
+    r: 1 + Math.random()*2.2,
+    vx: -0.2 + Math.random()*0.4,
+    vy: -0.25 + Math.random()*0.5
+  }));
+
+  function drawFrame(t, cfg){
+    const {style, text, isTimeCard} = cfg;
+    const C = themeColors(style, isTimeCard);
+
+    const gx = 540 + Math.sin(t/900)*320;
+    const gy = 960 + Math.cos(t/1100)*420;
+    const grad = ctx.createRadialGradient(gx, gy, 60, 540, 960, 1400);
+    grad.addColorStop(0, C.bg2);
+    grad.addColorStop(1, C.bg1);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,1080,1920);
+
+    const vign = ctx.createRadialGradient(540, 960, 200, 540, 960, 1100);
+    vign.addColorStop(0, "rgba(0,0,0,0)");
+    vign.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = vign;
+    ctx.fillRect(0,0,1080,1920);
+
+    if (isTimeCard) {
+      ctx.globalAlpha = 0.28;
+      for (let i=0;i<18;i++){
+        const y = (i*120 + (t/8)%120) - 120;
+        ctx.fillStyle = i%2 ? "rgba(255,255,255,0.10)" : "rgba(0,210,255,0.10)";
+        ctx.fillRect(0, y, 1080, 70);
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = 0.55;
+      for (const p of particles){
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < -10) p.x = 1090;
+        if (p.x > 1090) p.x = -10;
+        if (p.y < -10) p.y = 1930;
+        if (p.y > 1930) p.y = -10;
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const safeW = 1080 - 240;
+    const safeH = isTimeCard ? 900 : 1100;
+    const startFont = isTimeCard ? 120 : 96;
+
+    const fitted = fitTextToBox(text.toUpperCase(), safeW, safeH, startFont);
+    const fontPx = fitted.fontPx;
+    const lines = fitted.lines;
+    const lineH = fitted.lineH;
+    const totalH = fitted.totalH;
+
+    const startY = 960 - totalH/2 + lineH*0.05;
+
+    const breathe = 1 + Math.sin(t/500) * (isTimeCard ? 0.01 : 0.006);
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `800 ${fontPx}px Rubik, sans-serif`;
+
+    ctx.translate(540, 960);
+    ctx.scale(breathe, breathe);
+    ctx.translate(-540, -960);
+
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.lineWidth = isTimeCard ? 16 : 12;
+
+    ctx.fillStyle = C.fg;
+    ctx.shadowColor = isTimeCard ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = isTimeCard ? 18 : 14;
+
+    for (let i=0;i<lines.length;i++){
+      const y = startY + i*lineH;
+      ctx.strokeText(lines[i], 540, y);
+      ctx.fillText(lines[i], 540, y);
+    }
+    ctx.restore();
+
+    if (!isTimeCard) {
+      const paddingBelowText = 70;
+      const textBottom = startY + (lines.length - 1) * lineH + lineH/2;
+      let accentY = Math.min(textBottom + paddingBelowText, 1920 - 220);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = C.accent;
+      const w = 260 + Math.sin(t/700)*40;
+      ctx.fillRect(540 - w/2, accentY, w, 10);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ======= Preview loop =======
+  let raf = null;
+  function startPreview(cfg){
+    stopAll(false);
+    let start = performance.now();
+    const tick = (now) => {
+      drawFrame(now - start, cfg);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function stopAll(updateStatus=true){
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    if (window.__recorder && window.__recorder.state !== "inactive") window.__recorder.stop();
+    window.__recorder = null;
+    window.__chunks = [];
+    stopMusicPlayback();
+    if (updateStatus) setStatus("Stopped.", 0);
+  }
+
+  function getText(){
+    if (mode.value === "timecard"){
+      const preset = el("timePreset").value.trim();
+      const custom = el("timeCustom").value.trim();
+      return (preset || custom || "LATER…");
+    }
+    return (el("narrationText").value.trim() || "HERE’S WHAT’S HAPPENING…");
+  }
+
+  // ======= Music (upload or URL) =======
+  let musicUrlObj = null;
+  let musicEl = null;
+  let audioCtx = null;
+  let musicGain = null;
+  let musicDest = null;
+
+  function stopMusicPlayback(){
+    try { if (musicEl) musicEl.pause(); } catch(e){}
+  }
+  function cleanupMusicGraph(){
+    stopMusicPlayback();
+    if (musicEl) { try { musicEl.src = ""; musicEl.load(); } catch(e){} }
+    musicEl = null;
+
+    if (musicUrlObj) URL.revokeObjectURL(musicUrlObj);
+    musicUrlObj = null;
+
+    if (audioCtx) { try { audioCtx.close(); } catch(e){} }
+    audioCtx = null; musicGain = null; musicDest = null;
+  }
+
+  async function buildMusicGraphIfAny(){
+    const source = musicSource.value;
+    if (source === "none") return null;
+
+    cleanupMusicGraph();
+
+    let srcUrl = null;
+    if (source === "upload") {
+      const file = el("musicFile").files?.[0];
+      if (!file) return null;
+      musicUrlObj = URL.createObjectURL(file);
+      srcUrl = musicUrlObj;
+    } else if (source === "url") {
+      const u = el("musicUrl").value.trim();
+      if (!u) return null;
+      srcUrl = u;
+    } else {
+      return null;
+    }
+
+    musicEl = new Audio();
+    musicEl.src = srcUrl;
+    musicEl.loop = (el("musicLoop").value === "yes");
+    musicEl.preload = "auto";
+    // For online URLs: must allow CORS to be capturable in MediaRecorder
+    musicEl.crossOrigin = "anonymous";
+
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const srcNode = audioCtx.createMediaElementSource(musicEl);
+
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = parseFloat(el("musicVol").value);
+
+    musicDest = audioCtx.createMediaStreamDestination();
+
+    srcNode.connect(musicGain);
+    musicGain.connect(musicDest);
+
+    // monitor locally too (so you can hear while recording)
+    musicGain.connect(audioCtx.destination);
+
+    // For URL music, wait a moment to ensure it can load
+    await new Promise((resolve) => {
+      const done = () => resolve();
+      musicEl.addEventListener("canplay", done, { once:true });
+      musicEl.addEventListener("error", done, { once:true }); // if blocked, still resolve
+      // trigger load
+      musicEl.load();
+    });
+
+    return musicDest.stream;
+  }
+
+  el("musicVol").addEventListener("input", () => {
+    if (musicGain) musicGain.gain.value = parseFloat(el("musicVol").value);
+  });
+
+  el("btnPlayMusic").addEventListener("click", async () => {
+    try{
+      const stream = await buildMusicGraphIfAny();
+      if (!stream) return alert("Select Upload or URL and provide a file/link.");
+      await audioCtx.resume();
+      musicEl.currentTime = 0;
+      await musicEl.play();
+      setStatus("Music playing (test).", 0);
+    } catch(e){
+      console.warn(e);
+      alert("Could not play. If using URL, it may be blocked by CORS. Try uploading the file instead.");
+    }
+  });
+
+  el("btnStopMusic").addEventListener("click", () => {
+    stopMusicPlayback();
+    setStatus("Music stopped.", 0);
+  });
+
+  // ======= Download helper =======
+  function downloadBlob(blob, filename){
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => window.open(url, "_blank"), 400);
+    setTimeout(()=>URL.revokeObjectURL(url), 15000);
+  }
+
+  // ======= Optional MP4 via ffmpeg.wasm (best-effort) =======
+  async function ensureFFmpeg(){
+    if (window.__ffmpegReady) return window.__ffmpeg;
+    setStatus("Loading MP4 exporter (first time only)…", 15);
+    const { createFFmpeg, fetchFile } = await import("https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
+    const ffmpeg = createFFmpeg({ log: false });
+    await ffmpeg.load();
+    window.__ffmpeg = ffmpeg;
+    window.__fetchFile = fetchFile;
+    window.__ffmpegReady = true;
+    return ffmpeg;
+  }
+
+  async function webmToMp4(webmBlob){
+    const ffmpeg = await ensureFFmpeg();
+    const fetchFile = window.__fetchFile;
+
+    setStatus("Transcoding to MP4…", 75);
+    ffmpeg.FS("writeFile", "in.webm", await fetchFile(webmBlob));
+    await ffmpeg.run(
+      "-i", "in.webm",
+      "-c:v", "libx264",
+      "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart",
+      "-preset", "veryfast",
+      "out.mp4"
+    );
+    const data = ffmpeg.FS("readFile", "out.mp4");
+    try { ffmpeg.FS("unlink", "in.webm"); ffmpeg.FS("unlink", "out.mp4"); } catch(e){}
+    return new Blob([data.buffer], { type: "video/mp4" });
+  }
+
+  // ======= Recording & Export (with optional music) =======
+  async function recordAndExport(cfg){
+    const seconds = parseInt(el("duration").value, 10);
+    const wantMP4 = el("format").value === "mp4";
+
+    stopAll(false);
+    setStatus("Preparing…", 2);
+
+    let musicStream = null;
+    try {
+      musicStream = await buildMusicGraphIfAny();
+      if (audioCtx) await audioCtx.resume();
+    } catch(e) {
+      console.warn(e);
+      musicStream = null;
+    }
+
+    let start = performance.now();
+
+    const videoStream = canvas.captureStream(30);
+
+    const combined = new MediaStream();
+    videoStream.getVideoTracks().forEach(t => combined.addTrack(t));
+    if (musicStream) musicStream.getAudioTracks().forEach(t => combined.addTrack(t));
+
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9"
+              : MediaRecorder.isTypeSupported("video/webm;codecs=vp8") ? "video/webm;codecs=vp8"
+              : "video/webm";
+
+    const rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    window.__recorder = rec;
+    window.__chunks = [];
+
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) window.__chunks.push(e.data); };
+
+    rec.onstart = async () => {
+      setStatus("Recording…", 5);
+      if (musicEl) {
+        try {
+          musicEl.currentTime = 0;
+          await musicEl.play();
+        } catch(e) { console.warn(e); }
+      }
+    };
+
+    const tick = (now) => {
+      const t = now - start;
+      drawFrame(t, cfg);
+      const pct = Math.min(60, (t / (seconds*1000)) * 60);
+      setStatus("Recording…", 5 + pct);
+
+      if (t >= seconds*1000) {
+        rec.stop();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    rec.onstop = async () => {
+      try{
+        stopMusicPlayback();
+        setStatus("Finalizing…", 70);
+
+        const webmBlob = new Blob(window.__chunks, { type: "video/webm" });
+        const tag = (musicStream ? "_music" : "");
+
+        if (!wantMP4){
+          downloadBlob(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
+          setStatus("Downloaded WebM ✅", 100);
+          return;
+        }
+
+        try {
+          const mp4Blob = await webmToMp4(webmBlob);
+          downloadBlob(mp4Blob, `${mode.value}_${seconds}s${tag}.mp4`);
+          setStatus("Downloaded MP4 ✅", 100);
+        } catch (err) {
+          console.warn(err);
+          downloadBlob(webmBlob, `${mode.value}_${seconds}s${tag}.webm`);
+          setStatus("MP4 failed → Downloaded WebM ✅", 100);
+        }
+      } finally {
+        window.__recorder = null;
+        window.__chunks = [];
+      }
+    };
+
+    rec.start();
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ======= Buttons =======
+  el("btnPreview").addEventListener("click", () => {
+    const cfg = { style: el("style").value, text: getText(), isTimeCard: mode.value === "timecard" };
+    startPreview(cfg);
+    setStatus("Previewing…", 0);
+  });
+
+  el("btnGen").addEventListener("click", async () => {
+    const cfg = { style: el("style").value, text: getText(), isTimeCard: mode.value === "timecard" };
+    await recordAndExport(cfg);
+  });
+
+  el("btnStop").addEventListener("click", () => stopAll(true));
+
+  // Default preview
+  startPreview({ style:"dark", text:"HERE’S WHAT’S HAPPENING…", isTimeCard:false });
+</script>
+</body>
+</html>
